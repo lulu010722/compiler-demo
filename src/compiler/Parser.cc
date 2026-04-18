@@ -1,6 +1,4 @@
 #include "compiler/Parser.h"
-#include <algorithm>
-#include <stdexcept>
 
 namespace compiler {
 namespace parser {

@@ -1,7 +1,6 @@
 #ifndef COMPILER_LEXER_H
 #define COMPILER_LEXER_H
 
-#include <memory>
 #include <string>
 #include <vector>
 
