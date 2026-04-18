@@ -2,24 +2,27 @@
 #include <sstream>
 
 namespace compiler {
+namespace codegen {
+
+using namespace ast;
 
 CodeGenerator::CodeGenerator(const std::string &ir) : ir_(ir) {}
 
-std::string CodeGenerator::generate() {
+std::string CodeGenerator::Generate() {
   output_.clear();
 
-  emit("#include <iostream>");
-  emit("#include <string>");
-  emit("#include <vector>");
-  emit("");
-  emit("using namespace std;");
-  emit("");
+  Emit("#include <iostream>");
+  Emit("#include <string>");
+  Emit("#include <vector>");
+  Emit("");
+  Emit("using namespace std;");
+  Emit("");
 
-  emit("int main() {");
+  Emit("int main() {");
 
-  emitIndent();
-  emit("return 0;");
-  emit("}");
+  EmitIndent();
+  Emit("return 0;");
+  Emit("}");
 
   std::ostringstream oss;
   for (auto &line : output_) {
@@ -28,11 +31,11 @@ std::string CodeGenerator::generate() {
   return oss.str();
 }
 
-void CodeGenerator::emit(const std::string &line) { output_.push_back(line); }
+void CodeGenerator::Emit(const std::string &line) { output_.push_back(line); }
 
-void CodeGenerator::emitIndent() { output_.push_back("    "); }
+void CodeGenerator::EmitIndent() { output_.push_back("    "); }
 
-std::string CodeGenerator::translateType(const Type &type) {
+std::string CodeGenerator::TranslateType(const Type &type) {
   switch (type.kind) {
   case TypeKind::INT:
     return "int";
@@ -47,7 +50,7 @@ std::string CodeGenerator::translateType(const Type &type) {
   case TypeKind::VOID:
     return "void";
   case TypeKind::ARRAY:
-    return "std::vector<" + translateType(*type.elementType) + ">";
+    return "std::vector<" + TranslateType(*type.elementType) + ">";
   case TypeKind::STRUCT:
     return type.structName;
   default:
@@ -55,7 +58,7 @@ std::string CodeGenerator::translateType(const Type &type) {
   }
 }
 
-std::string CodeGenerator::translateIROp(const std::string &irOp) {
+std::string CodeGenerator::TranslateIrOp(const std::string &irOp) {
   if (irOp == "add")
     return "+";
   if (irOp == "sub")
@@ -79,102 +82,102 @@ std::string CodeGenerator::translateIROp(const std::string &irOp) {
   return irOp;
 }
 
-void CodeGenerator::generateStruct(const StructDecl &structDecl) {
-  emit("struct " + structDecl.name + " {");
+void CodeGenerator::GenerateStruct(const StructDecl &structDecl) {
+  Emit("struct " + structDecl.name + " {");
   for (auto &member : structDecl.members) {
-    emit("    " + translateType(member.second) + " " + member.first + ";");
+    Emit("    " + TranslateType(member.second) + " " + member.first + ";");
   }
-  emit("};");
+  Emit("};");
 }
 
-void CodeGenerator::generateFunction(const FuncDecl &func) {
-  emit(translateType(func.returnType) + " " + func.name + "(");
+void CodeGenerator::GenerateFunction(const FuncDecl &func) {
+  Emit(TranslateType(func.returnType) + " " + func.name + "(");
   for (size_t i = 0; i < func.params.size(); ++i) {
     if (i > 0)
-      emit(", ");
-    emit(translateType(func.params[i].second) + " " + func.params[i].first);
+      Emit(", ");
+    Emit(TranslateType(func.params[i].second) + " " + func.params[i].first);
   }
-  emit(") {");
+  Emit(") {");
 
   for (auto &stmt : func.body) {
-    generateStatement(*stmt);
+    GenerateStatement(*stmt);
   }
 
-  emit("}");
+  Emit("}");
 }
 
-void CodeGenerator::generateStatement(const Stmt &stmt) {
+void CodeGenerator::GenerateStatement(const Stmt &stmt) {
   if (stmt.is<VarDecl>()) {
     auto &varDecl = stmt.as<VarDecl>();
-    std::string cppType = translateType(varDecl.type);
+    std::string cppType = TranslateType(varDecl.type);
     if (varDecl.init) {
-      std::string initVal = generateExpression(*varDecl.init);
-      emit(cppType + " " + varDecl.name + " = " + initVal + ";");
+      std::string initVal = GenerateExpression(*varDecl.init);
+      Emit(cppType + " " + varDecl.name + " = " + initVal + ";");
     } else {
-      emit(cppType + " " + varDecl.name + ";");
+      Emit(cppType + " " + varDecl.name + ";");
     }
   } else if (stmt.is<ReturnStmt>()) {
     auto &returnStmt = stmt.as<ReturnStmt>();
     if (returnStmt.value) {
-      emit("return " + generateExpression(*returnStmt.value) + ";");
+      Emit("return " + GenerateExpression(*returnStmt.value) + ";");
     } else {
-      emit("return;");
+      Emit("return;");
     }
   } else if (stmt.is<ExprStmt>()) {
     if (stmt.as<ExprStmt>().expr) {
-      std::string exprVal = generateExpression(*stmt.as<ExprStmt>().expr);
-      emit(exprVal + ";");
+      std::string exprVal = GenerateExpression(*stmt.as<ExprStmt>().expr);
+      Emit(exprVal + ";");
     }
   } else if (stmt.is<IfStmt>()) {
     auto &ifStmt = stmt.as<IfStmt>();
-    std::string cond = generateExpression(*ifStmt.condition);
-    emit("if (" + cond + ") {");
+    std::string cond = GenerateExpression(*ifStmt.condition);
+    Emit("if (" + cond + ") {");
     for (auto &s : ifStmt.thenBranch) {
-      emit("    ");
-      generateStatement(*s);
+      Emit("    ");
+      GenerateStatement(*s);
     }
-    emit("}");
+    Emit("}");
     if (!ifStmt.elseBranch.empty()) {
-      emit("else {");
+      Emit("else {");
       for (auto &s : ifStmt.elseBranch) {
-        emit("    ");
-        generateStatement(*s);
+        Emit("    ");
+        GenerateStatement(*s);
       }
-      emit("}");
+      Emit("}");
     }
   } else if (stmt.is<WhileStmt>()) {
     auto &whileStmt = stmt.as<WhileStmt>();
-    std::string cond = generateExpression(*whileStmt.condition);
-    emit("while (" + cond + ") {");
+    std::string cond = GenerateExpression(*whileStmt.condition);
+    Emit("while (" + cond + ") {");
     for (auto &s : whileStmt.body) {
-      emit("    ");
-      generateStatement(*s);
+      Emit("    ");
+      GenerateStatement(*s);
     }
-    emit("}");
+    Emit("}");
   } else if (stmt.is<ForStmt>()) {
     auto &forStmt = stmt.as<ForStmt>();
-    emit("for (");
+    Emit("for (");
     if (forStmt.init) {
-      generateStatement(*forStmt.init);
+      GenerateStatement(*forStmt.init);
     }
-    emit("; ");
+    Emit("; ");
     if (forStmt.condition) {
-      emit(generateExpression(*forStmt.condition));
+      Emit(GenerateExpression(*forStmt.condition));
     }
-    emit("; ");
+    Emit("; ");
     if (forStmt.update) {
-      emit(generateExpression(*forStmt.update));
+      Emit(GenerateExpression(*forStmt.update));
     }
-    emit(") {");
+    Emit(") {");
     for (auto &s : forStmt.body) {
-      emit("    ");
-      generateStatement(*s);
+      Emit("    ");
+      GenerateStatement(*s);
     }
-    emit("}");
+    Emit("}");
   }
 }
 
-std::string CodeGenerator::generateExpression(const Expr &expr) {
+std::string CodeGenerator::GenerateExpression(const Expr &expr) {
   if (expr.is<LiteralExpr>()) {
     auto &lit = expr.as<LiteralExpr>();
     if (std::holds_alternative<int>(lit.value)) {
@@ -190,12 +193,12 @@ std::string CodeGenerator::generateExpression(const Expr &expr) {
     return expr.as<VarExpr>().name;
   } else if (expr.is<BinaryExpr>()) {
     auto &bin = expr.as<BinaryExpr>();
-    std::string left = generateExpression(*bin.left);
-    std::string right = generateExpression(*bin.right);
-    return "(" + left + " " + translateIROp(bin.op) + " " + right + ")";
+    std::string left = GenerateExpression(*bin.left);
+    std::string right = GenerateExpression(*bin.right);
+    return "(" + left + " " + TranslateIrOp(bin.op) + " " + right + ")";
   } else if (expr.is<UnaryExpr>()) {
     auto &unary = expr.as<UnaryExpr>();
-    std::string operand = generateExpression(*unary.operand);
+    std::string operand = GenerateExpression(*unary.operand);
     if (unary.op == "-") {
       return "(-" + operand + ")";
     } else if (unary.op == "not") {
@@ -207,36 +210,37 @@ std::string CodeGenerator::generateExpression(const Expr &expr) {
     for (size_t i = 0; i < call.args.size(); ++i) {
       if (i > 0)
         args += ", ";
-      args += generateExpression(*call.args[i]);
+      args += GenerateExpression(*call.args[i]);
     }
     return call.callee + "(" + args + ")";
   } else if (expr.is<IndexExpr>()) {
     auto &index = expr.as<IndexExpr>();
-    return generateExpression(*index.array) + "[" +
-           generateExpression(*index.index) + "]";
+    return GenerateExpression(*index.array) + "[" +
+           GenerateExpression(*index.index) + "]";
   } else if (expr.is<MemberExpr>()) {
     auto &member = expr.as<MemberExpr>();
-    return generateExpression(*member.object) + "." + member.member;
+    return GenerateExpression(*member.object) + "." + member.member;
   } else if (expr.is<AssignExpr>()) {
     auto &assign = expr.as<AssignExpr>();
-    return generateLValue(*assign.target) + " = " +
-           generateExpression(*assign.value);
+    return GenerateLValue(*assign.target) + " = " +
+           GenerateExpression(*assign.value);
   }
   return "";
 }
 
-std::string CodeGenerator::generateLValue(const Expr &expr) {
+std::string CodeGenerator::GenerateLValue(const Expr &expr) {
   if (expr.is<VarExpr>()) {
     return expr.as<VarExpr>().name;
   } else if (expr.is<IndexExpr>()) {
     auto &index = expr.as<IndexExpr>();
-    return generateExpression(*index.array) + "[" +
-           generateExpression(*index.index) + "]";
+    return GenerateExpression(*index.array) + "[" +
+           GenerateExpression(*index.index) + "]";
   } else if (expr.is<MemberExpr>()) {
     auto &member = expr.as<MemberExpr>();
-    return generateExpression(*member.object) + "." + member.member;
+    return GenerateExpression(*member.object) + "." + member.member;
   }
   return "";
 }
 
-} // namespace compiler
+}  // namespace codegen
+}  // namespace compiler

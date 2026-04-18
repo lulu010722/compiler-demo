@@ -7,54 +7,56 @@
 #include <vector>
 
 namespace compiler {
+namespace parser {
 
 class Parser {
 public:
-  explicit Parser(const std::vector<Token> &tokens);
+  explicit Parser(const std::vector<lexer::Token> &tokens);
 
-  Program parseProgram();
-  std::unique_ptr<Expr> parseExpression();
-  std::unique_ptr<Stmt> parseStatement();
+  ast::Program ParseProgram();
+  std::unique_ptr<ast::Expr> ParseExpression();
+  std::unique_ptr<ast::Stmt> ParseStatement();
 
 private:
-  bool check(TokenType type) const;
-  bool match(TokenType type);
-  bool match(const std::vector<TokenType> &types);
-  Token advance();
-  Token peek() const;
-  Token previous() const;
-  bool isAtEnd() const;
+  bool Check(lexer::TokenType type) const;
+  bool Match(lexer::TokenType type);
+  bool Match(const std::vector<lexer::TokenType> &types);
+  lexer::Token Advance();
+  lexer::Token Peek() const;
+  lexer::Token Previous() const;
+  bool IsAtEnd() const;
 
-  void synchronize();
+  void Synchronize();
 
-  Type parseType();
+  ast::Type ParseType();
 
-  std::unique_ptr<Expr> parsePrimary();
-  std::unique_ptr<Expr> parsePostfix();
-  std::unique_ptr<Expr> parseUnary();
-  std::unique_ptr<Expr> parseFactor();
-  std::unique_ptr<Expr> parseTerm();
-  std::unique_ptr<Expr> parseComparison();
-  std::unique_ptr<Expr> parseEquality();
-  std::unique_ptr<Expr> parseLogicalAnd();
-  std::unique_ptr<Expr> parseLogicalOr();
-  std::unique_ptr<Expr> parseAssignment();
-  std::unique_ptr<Expr> parseExpressionInternal();
+  std::unique_ptr<ast::Expr> ParsePrimary();
+  std::unique_ptr<ast::Expr> ParsePostfix();
+  std::unique_ptr<ast::Expr> ParseUnary();
+  std::unique_ptr<ast::Expr> ParseFactor();
+  std::unique_ptr<ast::Expr> ParseTerm();
+  std::unique_ptr<ast::Expr> ParseComparison();
+  std::unique_ptr<ast::Expr> ParseEquality();
+  std::unique_ptr<ast::Expr> ParseLogicalAnd();
+  std::unique_ptr<ast::Expr> ParseLogicalOr();
+  std::unique_ptr<ast::Expr> ParseAssignment();
+  std::unique_ptr<ast::Expr> ParseExpressionInternal();
 
-  std::unique_ptr<Stmt> parseIfStatement();
-  std::unique_ptr<Stmt> parseWhileStatement();
-  std::unique_ptr<Stmt> parseForStatement();
-  std::unique_ptr<Stmt> parseReturnStatement();
-  std::unique_ptr<Stmt> parseBlock();
-  std::unique_ptr<Stmt> parseExpressionStatement();
-  std::unique_ptr<Stmt> parseVarDeclaration(bool isConst = false);
-  FuncDecl parseFunctionDeclaration();
-  StructDecl parseStructDeclaration();
+  std::unique_ptr<ast::Stmt> ParseIfStatement();
+  std::unique_ptr<ast::Stmt> ParseWhileStatement();
+  std::unique_ptr<ast::Stmt> ParseForStatement();
+  std::unique_ptr<ast::Stmt> ParseReturnStatement();
+  std::unique_ptr<ast::Stmt> ParseBlock();
+  std::unique_ptr<ast::Stmt> ParseExpressionStatement();
+  std::unique_ptr<ast::Stmt> ParseVarDeclaration(bool is_const = false);
+  ast::FuncDecl ParseFunctionDeclaration();
+  ast::StructDecl ParseStructDeclaration();
 
-  std::vector<Token> tokens_;
+  std::vector<lexer::Token> tokens_;
   size_t current_;
 };
 
-} // namespace compiler
+}  // namespace parser
+}  // namespace compiler
 
 #endif // COMPILER_PARSER_H

@@ -2,8 +2,11 @@
 #include <sstream>
 
 namespace compiler {
+namespace ir {
 
-const char *toString(IROpcode op) {
+using namespace ast;
+
+const char *ToString(IROpcode op) {
   switch (op) {
   case IROpcode::ALLOC:
     return "alloc";
@@ -48,11 +51,11 @@ const char *toString(IROpcode op) {
   }
 }
 
-std::string IRBuilder::makeUnique(const std::string &prefix) {
-  return prefix + "_" + std::to_string(tempCounter_++);
+std::string IRBuilder::MakeUnique(const std::string &prefix) {
+  return prefix + "_" + std::to_string(temp_counter_++);
 }
 
-std::string IRBuilder::getTypeString(const Type &type) {
+std::string IRBuilder::GetTypeString(const Type &type) {
   switch (type.kind) {
   case TypeKind::INT:
     return "i32";
@@ -65,7 +68,7 @@ std::string IRBuilder::getTypeString(const Type &type) {
   case TypeKind::BOOL:
     return "i1";
   case TypeKind::ARRAY:
-    return getTypeString(*type.elementType) + "[]";
+    return GetTypeString(*type.elementType) + "[]";
   case TypeKind::STRUCT:
     return "struct." + type.structName;
   case TypeKind::VOID:
@@ -75,39 +78,39 @@ std::string IRBuilder::getTypeString(const Type &type) {
   }
 }
 
-std::string IRBuilder::getValueName(const Expr &expr) {
-  auto it = valueNames_.find(&expr);
-  if (it != valueNames_.end()) {
+std::string IRBuilder::GetValueName(const Expr &expr) {
+  auto it = value_names_.find(&expr);
+  if (it != value_names_.end()) {
     return it->second;
   }
-  std::string name = makeUnique("tmp");
-  valueNames_[&expr] = name;
+  std::string name = MakeUnique("tmp");
+  value_names_[&expr] = name;
   return name;
 }
 
-std::string IRBuilder::generate(Program &program) {
+std::string IRBuilder::Generate(Program &program) {
   output_.clear();
   errors_.clear();
-  tempCounter_ = 0;
-  labelCounter_ = 0;
-  valueNames_.clear();
+  temp_counter_ = 0;
+  label_counter_ = 0;
+  value_names_.clear();
 
   for (auto &structDecl : program.structs) {
-    emit("struct " + structDecl.name + " {");
+    Emit("struct " + structDecl.name + " {");
     for (auto &member : structDecl.members) {
-      emit("  " + member.first + ": " + getTypeString(member.second));
+      Emit("  " + member.first + ": " + GetTypeString(member.second));
     }
-    emit("}");
-    emit("");
+    Emit("}");
+    Emit("");
   }
 
   for (auto &func : program.functions) {
-    generateFunction(func);
-    emit("");
+    GenerateFunction(func);
+    Emit("");
   }
 
   for (auto &stmt : program.statements) {
-    generateStatement(*stmt);
+    GenerateStatement(*stmt);
   }
 
   std::ostringstream oss;
@@ -117,89 +120,89 @@ std::string IRBuilder::generate(Program &program) {
   return oss.str();
 }
 
-void IRBuilder::generateFunction(const FuncDecl &func) {
+void IRBuilder::GenerateFunction(const FuncDecl &func) {
   std::string params;
   for (size_t i = 0; i < func.params.size(); ++i) {
     if (i > 0)
       params += ", ";
     params +=
-        func.params[i].first + ": " + getTypeString(func.params[i].second);
+        func.params[i].first + ": " + GetTypeString(func.params[i].second);
   }
-  emit("func " + func.name + "(" + params +
-       "): " + getTypeString(func.returnType) + " {");
+  Emit("func " + func.name + "(" + params +
+       "): " + GetTypeString(func.returnType) + " {");
 
   for (auto &param : func.params) {
-    emit("  " + param.first + " = alloc " + getTypeString(param.second));
+    Emit("  " + param.first + " = alloc " + GetTypeString(param.second));
   }
 
   for (auto &stmt : func.body) {
-    generateStatement(*stmt);
+    GenerateStatement(*stmt);
   }
 
-  emit("}");
+  Emit("}");
 }
 
-void IRBuilder::generateStatement(const Stmt &stmt) {
+void IRBuilder::GenerateStatement(const Stmt &stmt) {
   if (stmt.is<VarDecl>()) {
     auto &varDecl = stmt.as<VarDecl>();
-    std::string varName = makeUnique("var");
-    emit(varName + " = alloc " + getTypeString(varDecl.type));
+    std::string varName = MakeUnique("var");
+    Emit(varName + " = alloc " + GetTypeString(varDecl.type));
     if (varDecl.init) {
-      std::string valueName = getValueName(*varDecl.init);
-      emit("store " + valueName + ", " + varName);
+      std::string valueName = GetValueName(*varDecl.init);
+      Emit("store " + valueName + ", " + varName);
     }
   } else if (stmt.is<ReturnStmt>()) {
     auto &returnStmt = stmt.as<ReturnStmt>();
     if (returnStmt.value) {
-      std::string valueName = getValueName(*returnStmt.value);
-      emit("ret " + valueName);
+      std::string valueName = GetValueName(*returnStmt.value);
+      Emit("ret " + valueName);
     } else {
-      emit("ret");
+      Emit("ret");
     }
   } else if (stmt.is<ExprStmt>()) {
     if (stmt.as<ExprStmt>().expr) {
-      getValueName(*stmt.as<ExprStmt>().expr);
+      GetValueName(*stmt.as<ExprStmt>().expr);
     }
   } else if (stmt.is<IfStmt>()) {
     auto &ifStmt = stmt.as<IfStmt>();
-    std::string condName = getValueName(*ifStmt.condition);
-    std::string thenLabel = "L" + std::to_string(labelCounter_++);
-    std::string elseLabel = "L" + std::to_string(labelCounter_++);
-    std::string endLabel = "L" + std::to_string(labelCounter_++);
-    emit("br_cond " + condName + ", " + thenLabel + ", " + elseLabel);
-    emit(thenLabel + ":");
+    std::string condName = GetValueName(*ifStmt.condition);
+    std::string thenLabel = "L" + std::to_string(label_counter_++);
+    std::string elseLabel = "L" + std::to_string(label_counter_++);
+    std::string endLabel = "L" + std::to_string(label_counter_++);
+    Emit("br_cond " + condName + ", " + thenLabel + ", " + elseLabel);
+    Emit(thenLabel + ":");
     for (auto &s : ifStmt.thenBranch) {
-      generateStatement(*s);
+      GenerateStatement(*s);
     }
-    emit("br " + endLabel);
-    emit(elseLabel + ":");
+    Emit("br " + endLabel);
+    Emit(elseLabel + ":");
     for (auto &s : ifStmt.elseBranch) {
-      generateStatement(*s);
+      GenerateStatement(*s);
     }
-    emit("br " + endLabel);
-    emit(endLabel + ":");
+    Emit("br " + endLabel);
+    Emit(endLabel + ":");
   } else if (stmt.is<WhileStmt>()) {
     auto &whileStmt = stmt.as<WhileStmt>();
-    std::string startLabel = "L" + std::to_string(labelCounter_++);
-    std::string bodyLabel = "L" + std::to_string(labelCounter_++);
-    std::string endLabel = "L" + std::to_string(labelCounter_++);
-    emit("br " + startLabel);
-    emit(startLabel + ":");
-    std::string condName = getValueName(*whileStmt.condition);
-    emit("br_cond " + condName + ", " + bodyLabel + ", " + endLabel);
-    emit(bodyLabel + ":");
+    std::string startLabel = "L" + std::to_string(label_counter_++);
+    std::string bodyLabel = "L" + std::to_string(label_counter_++);
+    std::string endLabel = "L" + std::to_string(label_counter_++);
+    Emit("br " + startLabel);
+    Emit(startLabel + ":");
+    std::string condName = GetValueName(*whileStmt.condition);
+    Emit("br_cond " + condName + ", " + bodyLabel + ", " + endLabel);
+    Emit(bodyLabel + ":");
     for (auto &s : whileStmt.body) {
-      generateStatement(*s);
+      GenerateStatement(*s);
     }
-    emit("br " + startLabel);
-    emit(endLabel + ":");
+    Emit("br " + startLabel);
+    Emit(endLabel + ":");
   }
 }
 
-Type IRBuilder::generateExpression(const Expr &expr) {
+Type IRBuilder::GenerateExpression(const Expr &expr) {
   if (expr.is<LiteralExpr>()) {
     auto &lit = expr.as<LiteralExpr>();
-    std::string name = makeUnique("lit");
+    std::string name = MakeUnique("lit");
     std::string value;
     if (std::holds_alternative<int>(lit.value)) {
       value = std::to_string(std::get<int>(lit.value));
@@ -210,19 +213,19 @@ Type IRBuilder::generateExpression(const Expr &expr) {
     } else if (std::holds_alternative<bool>(lit.value)) {
       value = std::get<bool>(lit.value) ? "true" : "false";
     }
-    emit(name + " = const " + value);
-    valueNames_[&expr] = name;
+    Emit(name + " = const " + value);
+    value_names_[&expr] = name;
     return expr.type;
   } else if (expr.is<VarExpr>()) {
-    std::string name = makeUnique("load");
-    emit(name + " = load " + expr.as<VarExpr>().name);
-    valueNames_[&expr] = name;
+    std::string name = MakeUnique("load");
+    Emit(name + " = load " + expr.as<VarExpr>().name);
+    value_names_[&expr] = name;
     return expr.type;
   } else if (expr.is<BinaryExpr>()) {
     auto &bin = expr.as<BinaryExpr>();
-    std::string leftName = getValueName(*bin.left);
-    std::string rightName = getValueName(*bin.right);
-    std::string resultName = makeUnique("binop");
+    std::string leftName = GetValueName(*bin.left);
+    std::string rightName = GetValueName(*bin.right);
+    std::string resultName = MakeUnique("binop");
     IROpcode op;
     if (bin.op == "+")
       op = IROpcode::ADD;
@@ -246,36 +249,37 @@ Type IRBuilder::generateExpression(const Expr &expr) {
       op = IROpcode::OR;
     else
       op = IROpcode::ADD;
-    emit(resultName + " = " + std::string(toString(op)) + " " + leftName +
+    Emit(resultName + " = " + std::string(ToString(op)) + " " + leftName +
          ", " + rightName);
-    valueNames_[&expr] = resultName;
+    value_names_[&expr] = resultName;
     return expr.type;
   } else if (expr.is<UnaryExpr>()) {
     auto &unary = expr.as<UnaryExpr>();
-    std::string operandName = getValueName(*unary.operand);
-    std::string resultName = makeUnique("unop");
+    std::string operandName = GetValueName(*unary.operand);
+    std::string resultName = MakeUnique("unop");
     IROpcode op = unary.op == "-" ? IROpcode::SUB : IROpcode::NOT;
-    emit(resultName + " = " + std::string(toString(op)) + " " + operandName);
-    valueNames_[&expr] = resultName;
+    Emit(resultName + " = " + std::string(ToString(op)) + " " + operandName);
+    value_names_[&expr] = resultName;
     return expr.type;
   } else if (expr.is<CallExpr>()) {
     auto &call = expr.as<CallExpr>();
-    std::string resultName = makeUnique("call_result");
+    std::string resultName = MakeUnique("call_result");
     std::string args;
     for (size_t i = 0; i < call.args.size(); ++i) {
       if (i > 0)
         args += ", ";
-      args += getValueName(*call.args[i]);
+      args += GetValueName(*call.args[i]);
     }
-    emit(resultName + " = call " + call.callee + "(" + args + ")");
-    valueNames_[&expr] = resultName;
+    Emit(resultName + " = call " + call.callee + "(" + args + ")");
+    value_names_[&expr] = resultName;
     return expr.type;
   }
   return expr.type;
 }
 
-void IRBuilder::emit(const std::string &line) { output_.push_back(line); }
+void IRBuilder::Emit(const std::string &line) { output_.push_back(line); }
 
-std::vector<std::string> IRBuilder::getErrors() const { return errors_; }
+std::vector<std::string> IRBuilder::GetErrors() const { return errors_; }
 
-} // namespace compiler
+}  // namespace ir
+}  // namespace compiler

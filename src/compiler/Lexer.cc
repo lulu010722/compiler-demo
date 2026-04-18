@@ -3,6 +3,7 @@
 #include <unordered_map>
 
 namespace compiler {
+namespace lexer {
 
 static const std::unordered_map<std::string, TokenType> keywords = {
     {"int", TokenType::INT},          {"float", TokenType::FLOAT_KW},
@@ -19,26 +20,26 @@ static const std::unordered_map<std::string, TokenType> keywords = {
 Lexer::Lexer(const std::string &source)
     : source_(source), current_(0), start_(0), line_(1), column_(1) {}
 
-std::vector<Token> Lexer::tokenize() {
+std::vector<Token> Lexer::Tokenize() {
   std::vector<Token> tokens;
-  while (!isAtEnd()) {
+  while (!IsAtEnd()) {
     start_ = current_;
-    skipWhitespace();
-    if (isAtEnd())
+    SkipWhitespace();
+    if (IsAtEnd())
       break;
-    skipComment();
-    if (isAtEnd())
+    SkipComment();
+    if (IsAtEnd())
       break;
     start_ = current_;
-    Token token = lexToken();
+    Token token = LexToken();
     tokens.push_back(token);
   }
-  tokens.push_back(makeToken(TokenType::EOF_TOKEN));
+  tokens.push_back(MakeToken(TokenType::EOF_TOKEN));
   return tokens;
 }
 
-void Lexer::advance() {
-  if (!isAtEnd()) {
+void Lexer::Advance() {
+  if (!IsAtEnd()) {
     if (source_[current_] == '\n') {
       line_++;
       column_ = 1;
@@ -49,35 +50,35 @@ void Lexer::advance() {
   }
 }
 
-char Lexer::peek() const {
-  if (isAtEnd())
+char Lexer::Peek() const {
+  if (IsAtEnd())
     return '\0';
   return source_[current_];
 }
 
-char Lexer::peekNext() const {
+char Lexer::PeekNext() const {
   if (current_ + 1 >= source_.length())
     return '\0';
   return source_[current_ + 1];
 }
 
-bool Lexer::isAtEnd() const { return current_ >= source_.length(); }
+bool Lexer::IsAtEnd() const { return current_ >= source_.length(); }
 
-Token Lexer::makeToken(TokenType type, const std::string &value) {
+Token Lexer::MakeToken(TokenType type, const std::string &value) {
   std::string text =
       value.empty() ? source_.substr(start_, current_ - start_) : value;
   return Token(type, text, line_, column_ - static_cast<int>(text.length()));
 }
 
-void Lexer::skipWhitespace() {
-  while (!isAtEnd()) {
-    char c = peek();
+void Lexer::SkipWhitespace() {
+  while (!IsAtEnd()) {
+    char c = Peek();
     if (c == ' ' || c == '\r' || c == '\n' || c == '\t') {
-      advance();
+      Advance();
     } else if (c == '/') {
-      if (peekNext() == '/') {
-        while (!isAtEnd() && peek() != '\n')
-          advance();
+      if (PeekNext() == '/') {
+        while (!IsAtEnd() && Peek() != '\n')
+          Advance();
       } else {
         break;
       }
@@ -87,108 +88,109 @@ void Lexer::skipWhitespace() {
   }
 }
 
-void Lexer::skipComment() {
-  if (peek() == '/' && peekNext() == '/') {
-    while (!isAtEnd() && peek() != '\n')
-      advance();
+void Lexer::SkipComment() {
+  if (Peek() == '/' && PeekNext() == '/') {
+    while (!IsAtEnd() && Peek() != '\n')
+      Advance();
   }
 }
 
-Token Lexer::lexToken() {
-  char c = peek();
+Token Lexer::LexToken() {
+  char c = Peek();
 
   if (std::isdigit(c))
-    return lexNumber();
+    return LexNumber();
   if (std::isalpha(c) || c == '_')
-    return lexIdentifier();
+    return LexIdentifier();
 
   switch (c) {
   case '+':
-    advance();
-    return makeToken(TokenType::PLUS);
+    Advance();
+    return MakeToken(TokenType::PLUS);
   case '-':
-    advance();
-    return makeToken(TokenType::MINUS);
+    Advance();
+    return MakeToken(TokenType::MINUS);
   case '*':
-    advance();
-    return makeToken(TokenType::STAR);
+    Advance();
+    return MakeToken(TokenType::STAR);
   case '/':
-    advance();
-    return makeToken(TokenType::SLASH);
+    Advance();
+    return MakeToken(TokenType::SLASH);
   case '%':
-    advance();
-    return makeToken(TokenType::PERCENT);
+    Advance();
+    return MakeToken(TokenType::PERCENT);
   case '(':
-    advance();
-    return makeToken(TokenType::LPAREN);
+    Advance();
+    return MakeToken(TokenType::LPAREN);
   case ')':
-    advance();
-    return makeToken(TokenType::RPAREN);
+    Advance();
+    return MakeToken(TokenType::RPAREN);
   case '{':
-    advance();
-    return makeToken(TokenType::LBRACE);
+    Advance();
+    return MakeToken(TokenType::LBRACE);
   case '}':
-    advance();
-    return makeToken(TokenType::RBRACE);
+    Advance();
+    return MakeToken(TokenType::RBRACE);
   case '[':
-    advance();
-    return makeToken(TokenType::LBRACKET);
+    Advance();
+    return MakeToken(TokenType::LBRACKET);
   case ']':
-    advance();
-    return makeToken(TokenType::RBRACKET);
+    Advance();
+    return MakeToken(TokenType::RBRACKET);
   case ';':
-    advance();
-    return makeToken(TokenType::SEMICOLON);
+    Advance();
+    return MakeToken(TokenType::SEMICOLON);
   case ',':
-    advance();
-    return makeToken(TokenType::COMMA);
+    Advance();
+    return MakeToken(TokenType::COMMA);
   case '.':
-    advance();
-    return makeToken(TokenType::DOT);
+    Advance();
+    return MakeToken(TokenType::DOT);
   case ':':
-    advance();
-    return makeToken(TokenType::COLON);
+    Advance();
+    return MakeToken(TokenType::COLON);
   case '"':
-    return lexString();
+    return LexString();
   }
 
-  advance();
-  return makeToken(TokenType::ERROR);
+  Advance();
+  return MakeToken(TokenType::ERROR);
 }
 
-Token Lexer::lexIdentifier() {
-  while (std::isalnum(peek()) || peek() == '_')
-    advance();
+Token Lexer::LexIdentifier() {
+  while (std::isalnum(Peek()) || Peek() == '_')
+    Advance();
   std::string text = source_.substr(start_, current_ - start_);
   auto it = keywords.find(text);
   TokenType type = (it != keywords.end()) ? it->second : TokenType::IDENTIFIER;
   return Token(type, text, line_, column_ - static_cast<int>(text.length()));
 }
 
-Token Lexer::lexNumber() {
-  while (std::isdigit(peek()))
-    advance();
-  if (peek() == '.' && std::isdigit(peekNext())) {
-    advance();
-    while (std::isdigit(peek()))
-      advance();
-    return makeToken(TokenType::DOUBLE);
+Token Lexer::LexNumber() {
+  while (std::isdigit(Peek()))
+    Advance();
+  if (Peek() == '.' && std::isdigit(PeekNext())) {
+    Advance();
+    while (std::isdigit(Peek()))
+      Advance();
+    return MakeToken(TokenType::DOUBLE);
   }
-  return makeToken(TokenType::INTEGER);
+  return MakeToken(TokenType::INTEGER);
 }
 
-Token Lexer::lexString() {
-  advance();
-  while (!isAtEnd() && peek() != '"') {
-    if (peek() == '\\' && peekNext() == '"')
-      advance();
-    advance();
+Token Lexer::LexString() {
+  Advance();
+  while (!IsAtEnd() && Peek() != '"') {
+    if (Peek() == '\\' && PeekNext() == '"')
+      Advance();
+    Advance();
   }
-  if (isAtEnd())
-    return makeToken(TokenType::ERROR);
-  advance();
+  if (IsAtEnd())
+    return MakeToken(TokenType::ERROR);
+  Advance();
   std::string text = source_.substr(start_ + 1, current_ - start_ - 2);
-  return makeToken(TokenType::STRING, text);
+  return MakeToken(TokenType::STRING, text);
 }
 
-} // namespace compiler
+}  // namespace lexer
+}  // namespace compiler

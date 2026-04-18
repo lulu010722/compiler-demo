@@ -7,6 +7,7 @@
 #include <variant>
 
 namespace compiler {
+namespace ast {
 
 enum class TypeKind {
     INT, FLOAT, DOUBLE, STRING, BOOL,
@@ -38,7 +39,7 @@ struct Type {
         return Type{TypeKind::STRUCT, name};
     }
 
-    std::string toString() const;
+    std::string ToString() const;
     bool operator==(const Type& other) const;
 };
 
@@ -180,7 +181,7 @@ inline bool Type::operator==(const Type& other) const {
 
 inline bool operator!=(const Type& a, const Type& b) { return !(a == b); }
 
-inline std::string Type::toString() const {
+inline std::string Type::ToString() const {
     switch (kind) {
         case TypeKind::INT: return "int";
         case TypeKind::FLOAT: return "float";
@@ -189,11 +190,12 @@ inline std::string Type::toString() const {
         case TypeKind::BOOL: return "bool";
         case TypeKind::VOID: return "void";
         case TypeKind::STRUCT: return structName;
-        case TypeKind::ARRAY: return elementType ? elementType->toString() + "[]" : "unknown[]";
+        case TypeKind::ARRAY: return elementType ? elementType->ToString() + "[]" : "unknown[]";
         default: return "unknown";
     }
 }
 
-} // namespace compiler
+}  // namespace ast
+}  // namespace compiler
 
 #endif // COMPILER_AST_H

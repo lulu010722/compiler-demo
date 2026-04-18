@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace compiler {
+namespace lexer {
 
 enum class TokenType {
   // Literals
@@ -85,21 +86,21 @@ struct Token {
 class Lexer {
 public:
   explicit Lexer(const std::string &source);
-  std::vector<Token> tokenize();
+  std::vector<Token> Tokenize();
 
 private:
-  void advance();
-  void skipWhitespace();
-  void skipComment();
-  char peek() const;
-  char peekNext() const;
-  bool isAtEnd() const;
-  Token makeToken(TokenType type, const std::string &value = "");
+  void Advance();
+  void SkipWhitespace();
+  void SkipComment();
+  char Peek() const;
+  char PeekNext() const;
+  bool IsAtEnd() const;
+  Token MakeToken(TokenType type, const std::string &value = "");
 
-  Token lexToken();
-  Token lexIdentifier();
-  Token lexNumber();
-  Token lexString();
+  Token LexToken();
+  Token LexIdentifier();
+  Token LexNumber();
+  Token LexString();
 
   std::string source_;
   size_t current_;
@@ -108,6 +109,7 @@ private:
   int column_;
 };
 
-} // namespace compiler
+}  // namespace lexer
+}  // namespace compiler
 
 #endif // COMPILER_LEXER_H

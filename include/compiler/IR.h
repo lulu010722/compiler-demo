@@ -7,6 +7,7 @@
 #include <vector>
 
 namespace compiler {
+namespace ir {
 
 enum class IROpcode {
   // Memory
@@ -64,38 +65,39 @@ enum class IROpcode {
   PHI
 };
 
-const char *toString(IROpcode op);
+const char *ToString(IROpcode op);
 
 struct Value {
   std::string name;
-  Type type;
+  ast::Type type;
   std::string instruction;
 };
 
 class IRBuilder {
 public:
-  std::string generate(Program &program);
+  std::string Generate(ast::Program &program);
 
-  void generateFunction(const FuncDecl &func);
-  void generateStatement(const Stmt &stmt);
-  Type generateExpression(const Expr &expr);
+  void GenerateFunction(const ast::FuncDecl &func);
+  void GenerateStatement(const ast::Stmt &stmt);
+  ast::Type GenerateExpression(const ast::Expr &expr);
 
-  std::vector<std::string> getErrors() const;
+  std::vector<std::string> GetErrors() const;
 
 private:
-  std::string makeUnique(const std::string &prefix);
-  std::string getTypeString(const Type &type);
-  std::string getValueName(const Expr &expr);
-  void emit(const std::string &line);
+  std::string MakeUnique(const std::string &prefix);
+  std::string GetTypeString(const ast::Type &type);
+  std::string GetValueName(const ast::Expr &expr);
+  void Emit(const std::string &line);
 
-  int tempCounter_ = 0;
-  int labelCounter_ = 0;
+  int temp_counter_ = 0;
+  int label_counter_ = 0;
 
   std::vector<std::string> output_;
   std::vector<std::string> errors_;
-  std::unordered_map<const void *, std::string> valueNames_;
+  std::unordered_map<const void *, std::string> value_names_;
 };
 
-} // namespace compiler
+}  // namespace ir
+}  // namespace compiler
 
 #endif // COMPILER_IR_H

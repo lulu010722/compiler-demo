@@ -7,42 +7,44 @@
 #include <vector>
 
 namespace compiler {
+namespace semantic {
 
 struct FunctionInfo {
-  Type returnType;
-  std::vector<std::pair<std::string, Type>> params;
+  ast::Type returnType;
+  std::vector<std::pair<std::string, ast::Type>> params;
 };
 
 struct StructInfo {
   std::string name;
-  std::vector<std::pair<std::string, Type>> members;
+  std::vector<std::pair<std::string, ast::Type>> members;
 };
 
 class SemanticAnalyzer {
 public:
-  bool analyze(Program &program);
-  std::vector<std::string> getErrors() const;
+  bool Analyze(ast::Program &program);
+  std::vector<std::string> GetErrors() const;
 
 private:
-  void checkFunction(FuncDecl &func);
-  void checkStruct(StructDecl &structDecl);
-  Type checkExpression(Expr &expr);
-  void checkStatement(Stmt &stmt, const Type &expectedReturn);
+  void CheckFunction(ast::FuncDecl &func);
+  void CheckStruct(ast::StructDecl &structDecl);
+  ast::Type CheckExpression(ast::Expr &expr);
+  void CheckStatement(ast::Stmt &stmt, const ast::Type &expectedReturn);
 
-  Type lookupVariable(const std::string &name);
-  Type lookupStructMember(const std::string &structName,
+  ast::Type LookupVariable(const std::string &name);
+  ast::Type LookupStructMember(const std::string &structName,
                           const std::string &member);
-  void declareVariable(const std::string &name, const Type &type);
-  void enterScope();
-  void exitScope();
-  bool isInGlobalScope() const;
+  void DeclareVariable(const std::string &name, const ast::Type &type);
+  void EnterScope();
+  void ExitScope();
+  bool IsInGlobalScope() const;
 
   std::vector<std::string> errors_;
   std::unordered_map<std::string, FunctionInfo> functions_;
   std::unordered_map<std::string, StructInfo> structs_;
-  std::vector<std::unordered_map<std::string, Type>> scopes_;
+  std::vector<std::unordered_map<std::string, ast::Type>> scopes_;
 };
 
-} // namespace compiler
+}  // namespace semantic
+}  // namespace compiler
 
 #endif // COMPILER_SEMANTIC_H

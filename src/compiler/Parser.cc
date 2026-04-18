@@ -3,20 +3,24 @@
 #include <stdexcept>
 
 namespace compiler {
+namespace parser {
+
+using namespace lexer;
+using namespace ast;
 
 Parser::Parser(const std::vector<Token> &tokens)
     : tokens_(tokens), current_(0) {}
 
-Program Parser::parseProgram() {
+ast::Program Parser::ParseProgram() {
   Program program;
 
-  while (!isAtEnd()) {
-    if (match(TokenType::FUNC)) {
-      program.functions.push_back(parseFunctionDeclaration());
-    } else if (match(TokenType::STRUCT)) {
-      program.structs.push_back(parseStructDeclaration());
+  while (!IsAtEnd()) {
+    if (Match(TokenType::FUNC)) {
+      program.functions.push_back(ParseFunctionDeclaration());
+    } else if (Match(TokenType::STRUCT)) {
+      program.structs.push_back(ParseStructDeclaration());
     } else {
-      auto stmt = parseStatement();
+      auto stmt = ParseStatement();
       if (stmt)
         program.statements.push_back(std::move(stmt));
     }
@@ -25,83 +29,85 @@ Program Parser::parseProgram() {
   return program;
 }
 
-bool Parser::check(TokenType type) const {
-  if (isAtEnd())
+bool Parser::Check(lexer::TokenType type) const {
+  if (IsAtEnd())
     return false;
-  return peek().type == type;
+  return Peek().type == type;
 }
 
-bool Parser::match(TokenType type) {
-  if (check(type)) {
-    advance();
+bool Parser::Match(lexer::TokenType type) {
+  if (Check(type)) {
+    Advance();
     return true;
   }
   return false;
 }
 
-bool Parser::match(const std::vector<TokenType> &types) {
+bool Parser::Match(const std::vector<lexer::TokenType> &types) {
   for (auto type : types) {
-    if (check(type)) {
-      advance();
+    if (Check(type)) {
+      Advance();
       return true;
     }
   }
   return false;
 }
 
-Token Parser::advance() {
-  if (!isAtEnd())
+lexer::Token Parser::Advance() {
+  if (!IsAtEnd())
     current_++;
-  return previous();
+  return Previous();
 }
 
-Token Parser::peek() const { return tokens_[current_]; }
+lexer::Token Parser::Peek() const { return tokens_[current_]; }
 
-Token Parser::previous() const { return tokens_[current_ - 1]; }
+lexer::Token Parser::Previous() const { return tokens_[current_ - 1]; }
 
-bool Parser::isAtEnd() const { return peek().type == TokenType::EOF_TOKEN; }
+bool Parser::IsAtEnd() const { return Peek().type == TokenType::EOF_TOKEN; }
 
-void Parser::synchronize() {
-  advance();
-  while (!isAtEnd()) {
-    if (previous().type == TokenType::SEMICOLON)
+void Parser::Synchronize() {
+  Advance();
+  while (!IsAtEnd()) {
+    if (Previous().type == TokenType::SEMICOLON)
       return;
-    switch (peek().type) {
-    case TokenType::FUNC:
-    case TokenType::STRUCT:
-    case TokenType::VAR:
-    case TokenType::CONST:
-    case TokenType::IF:
-    case TokenType::WHILE:
-    case TokenType::FOR:
-    case TokenType::RETURN:
+    switch (Peek().type) {
+    case lexer::TokenType::FUNC:
+    case lexer::TokenType::STRUCT:
+    case lexer::TokenType::VAR:
+    case lexer::TokenType::CONST:
+    case lexer::TokenType::IF:
+    case lexer::TokenType::WHILE:
+    case lexer::TokenType::FOR:
+    case lexer::TokenType::RETURN:
       return;
     default:
       break;
     }
-    advance();
+    Advance();
   }
 }
 
-Type Parser::parseType() {
-  if (match(TokenType::INT))
+Type Parser::ParseType() {
+  if (Match(TokenType::INT))
     return Type::Int();
-  if (match(TokenType::FLOAT_KW))
+  if (Match(TokenType::FLOAT_KW))
     return Type::Float();
-  if (match(TokenType::DOUBLE_KW))
+  if (Match(TokenType::DOUBLE_KW))
     return Type::Double();
-  if (match(TokenType::STRING))
+  if (Match(TokenType::STRING))
     return Type::String();
-  if (match(TokenType::BOOL))
+  if (Match(
+
+          TokenType::BOOL))
     return Type::Bool();
-  if (match(TokenType::IDENTIFIER)) {
-    std::string name = previous().value;
-    if (match(TokenType::LBRACKET)) {
+  if (Match(TokenType::IDENTIFIER)) {
+    std::string name = Previous().value;
+    if (Match(TokenType::LBRACKET)) {
       int size = 0;
-      if (check(TokenType::INTEGER)) {
-        size = std::stoi(advance().value);
+      if (Check(TokenType::INTEGER)) {
+        size = std::stoi(Advance().value);
       }
-      match(TokenType::RBRACKET);
+      Match(TokenType::RBRACKET);
       return Type::Array(Type::Struct(name), size);
     }
     return Type::Struct(name);
@@ -109,52 +115,52 @@ Type Parser::parseType() {
   return Type::Error();
 }
 
-std::unique_ptr<Expr> Parser::parseExpression() { return parseAssignment(); }
+std::unique_ptr<Expr> Parser::ParseExpression() { return ParseAssignment(); }
 
-std::unique_ptr<Stmt> Parser::parseStatement() {
-  if (match(TokenType::IF))
-    return parseIfStatement();
-  if (match(TokenType::WHILE))
-    return parseWhileStatement();
-  if (match(TokenType::FOR))
-    return parseForStatement();
-  if (match(TokenType::RETURN))
-    return parseReturnStatement();
-  if (match(TokenType::LBRACE)) {
-    auto stmt = parseBlock();
-    match(TokenType::RBRACE);
+std::unique_ptr<Stmt> Parser::ParseStatement() {
+  if (Match(TokenType::IF))
+    return ParseIfStatement();
+  if (Match(TokenType::WHILE))
+    return ParseWhileStatement();
+  if (Match(TokenType::FOR))
+    return ParseForStatement();
+  if (Match(TokenType::RETURN))
+    return ParseReturnStatement();
+  if (Match(TokenType::LBRACE)) {
+    auto stmt = ParseBlock();
+    Match(TokenType::RBRACE);
     return stmt;
   }
-  if (match(TokenType::VAR))
-    return parseVarDeclaration(false);
-  if (match(TokenType::CONST))
-    return parseVarDeclaration(true);
-  return parseExpressionStatement();
+  if (Match(TokenType::VAR))
+    return ParseVarDeclaration(false);
+  if (Match(TokenType::CONST))
+    return ParseVarDeclaration(true);
+  return ParseExpressionStatement();
 }
 
-std::unique_ptr<Stmt> Parser::parseExpressionStatement() {
-  auto expr = parseExpression();
-  match(TokenType::SEMICOLON);
+std::unique_ptr<Stmt> Parser::ParseExpressionStatement() {
+  auto expr = ParseExpression();
+  Match(TokenType::SEMICOLON);
   Stmt stmt;
   stmt.variant = ExprStmt{std::move(expr)};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseIfStatement() {
-  auto condition = parseExpression();
-  match(TokenType::LBRACE);
+std::unique_ptr<Stmt> Parser::ParseIfStatement() {
+  auto condition = ParseExpression();
+  Match(TokenType::LBRACE);
   std::vector<StmtPtr> thenBranch;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
-    thenBranch.push_back(parseStatement());
+  while (!Check(TokenType::RBRACE) && !IsAtEnd()) {
+    thenBranch.push_back(ParseStatement());
   }
-  match(TokenType::RBRACE);
+  Match(TokenType::RBRACE);
   std::vector<StmtPtr> elseBranch;
-  if (match(TokenType::ELSE)) {
-    match(TokenType::LBRACE);
-    while (!check(TokenType::RBRACE) && !isAtEnd()) {
-      elseBranch.push_back(parseStatement());
+  if (Match(TokenType::ELSE)) {
+    Match(TokenType::LBRACE);
+    while (!Check(TokenType::RBRACE) && !IsAtEnd()) {
+      elseBranch.push_back(ParseStatement());
     }
-    match(TokenType::RBRACE);
+    Match(TokenType::RBRACE);
   }
   Stmt stmt;
   stmt.variant = IfStmt{std::move(condition), std::move(thenBranch),
@@ -162,135 +168,135 @@ std::unique_ptr<Stmt> Parser::parseIfStatement() {
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseWhileStatement() {
-  auto condition = parseExpression();
-  match(TokenType::LBRACE);
+std::unique_ptr<Stmt> Parser::ParseWhileStatement() {
+  auto condition = ParseExpression();
+  Match(TokenType::LBRACE);
   std::vector<StmtPtr> body;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
-    body.push_back(parseStatement());
+  while (!Check(lexer::TokenType::RBRACE) && !IsAtEnd()) {
+    body.push_back(ParseStatement());
   }
-  match(TokenType::RBRACE);
+  Match(lexer::TokenType::RBRACE);
   Stmt stmt;
   stmt.variant = WhileStmt{std::move(condition), std::move(body)};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseForStatement() {
-  auto init = parseVarDeclaration(false);
-  auto condition = parseExpression();
-  match(TokenType::SEMICOLON);
-  auto update = parseExpression();
-  match(TokenType::LBRACE);
+std::unique_ptr<Stmt> Parser::ParseForStatement() {
+  auto init = ParseVarDeclaration(false);
+  auto condition = ParseExpression();
+  Match(lexer::TokenType::SEMICOLON);
+  auto update = ParseExpression();
+  Match(lexer::TokenType::LBRACE);
   std::vector<StmtPtr> body;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
-    body.push_back(parseStatement());
+  while (!Check(lexer::TokenType::RBRACE) && !IsAtEnd()) {
+    body.push_back(ParseStatement());
   }
-  match(TokenType::RBRACE);
+  Match(lexer::TokenType::RBRACE);
   Stmt stmt;
   stmt.variant = ForStmt{std::move(init), std::move(condition),
                          std::move(update), std::move(body)};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseReturnStatement() {
+std::unique_ptr<Stmt> Parser::ParseReturnStatement() {
   ExprPtr value = nullptr;
-  if (!check(TokenType::LBRACE)) {
-    value = parseExpression();
+  if (!Check(lexer::TokenType::LBRACE)) {
+    value = ParseExpression();
   }
-  match(TokenType::SEMICOLON);
+  Match(lexer::TokenType::SEMICOLON);
   Stmt stmt;
   stmt.variant = ReturnStmt{std::move(value)};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseBlock() {
-  match(TokenType::LBRACE);
+std::unique_ptr<Stmt> Parser::ParseBlock() {
+  Match(lexer::TokenType::LBRACE);
   std::vector<StmtPtr> stmts;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
-    stmts.push_back(parseStatement());
+  while (!Check(lexer::TokenType::RBRACE) && !IsAtEnd()) {
+    stmts.push_back(ParseStatement());
   }
-  match(TokenType::RBRACE);
+  Match(lexer::TokenType::RBRACE);
   Stmt stmt;
   stmt.variant = ExprStmt{nullptr};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-std::unique_ptr<Stmt> Parser::parseVarDeclaration(bool isConst) {
+std::unique_ptr<Stmt> Parser::ParseVarDeclaration(bool isConst) {
   std::string name;
-  if (match(TokenType::IDENTIFIER)) {
-    name = previous().value;
+  if (Match(lexer::TokenType::IDENTIFIER)) {
+    name = Previous().value;
   }
   Type type = Type::Int();
-  if (match(TokenType::COLON)) {
-    type = parseType();
+  if (Match(lexer::TokenType::COLON)) {
+    type = ParseType();
   }
   ExprPtr init = nullptr;
-  if (match(TokenType::ASSIGN)) {
-    init = parseExpression();
+  if (Match(lexer::TokenType::ASSIGN)) {
+    init = ParseExpression();
   }
-  match(TokenType::SEMICOLON);
+  Match(lexer::TokenType::SEMICOLON);
   Stmt stmt;
   stmt.variant =
       VarDecl{std::move(name), std::move(type), std::move(init), isConst};
   return std::make_unique<Stmt>(std::move(stmt));
 }
 
-FuncDecl Parser::parseFunctionDeclaration() {
+FuncDecl Parser::ParseFunctionDeclaration() {
   std::string name;
-  if (match(TokenType::IDENTIFIER)) {
-    name = previous().value;
+  if (Match(lexer::TokenType::IDENTIFIER)) {
+    name = Previous().value;
   }
-  match(TokenType::LPAREN);
+  Match(lexer::TokenType::LPAREN);
   std::vector<std::pair<std::string, Type>> params;
-  if (!check(TokenType::RPAREN)) {
+  if (!Check(lexer::TokenType::RPAREN)) {
     do {
       std::string paramName;
-      if (match(TokenType::IDENTIFIER)) {
-        paramName = previous().value;
+      if (Match(lexer::TokenType::IDENTIFIER)) {
+        paramName = Previous().value;
       }
-      match(TokenType::COLON);
-      Type paramType = parseType();
+      Match(lexer::TokenType::COLON);
+      Type paramType = ParseType();
       params.push_back({std::move(paramName), std::move(paramType)});
-    } while (match(TokenType::COMMA));
+    } while (Match(lexer::TokenType::COMMA));
   }
-  match(TokenType::RPAREN);
-  match(TokenType::COLON);
-  Type returnType = parseType();
-  match(TokenType::LBRACE);
+  Match(lexer::TokenType::RPAREN);
+  Match(lexer::TokenType::COLON);
+  Type returnType = ParseType();
+  Match(lexer::TokenType::LBRACE);
   std::vector<StmtPtr> body;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
-    body.push_back(parseStatement());
+  while (!Check(lexer::TokenType::RBRACE) && !IsAtEnd()) {
+    body.push_back(ParseStatement());
   }
-  match(TokenType::RBRACE);
+  Match(lexer::TokenType::RBRACE);
   return FuncDecl{std::move(name), std::move(returnType), std::move(params),
-                std::move(body)};
+                  std::move(body)};
 }
 
-StructDecl Parser::parseStructDeclaration() {
+StructDecl Parser::ParseStructDeclaration() {
   std::string name;
-  if (match(TokenType::IDENTIFIER)) {
-    name = previous().value;
+  if (Match(lexer::TokenType::IDENTIFIER)) {
+    name = Previous().value;
   }
-  match(TokenType::LBRACE);
+  Match(lexer::TokenType::LBRACE);
   std::vector<std::pair<std::string, Type>> members;
-  while (!check(TokenType::RBRACE) && !isAtEnd()) {
+  while (!Check(lexer::TokenType::RBRACE) && !IsAtEnd()) {
     std::string memberName;
-    if (match(TokenType::IDENTIFIER)) {
-      memberName = previous().value;
+    if (Match(lexer::TokenType::IDENTIFIER)) {
+      memberName = Previous().value;
     }
-    match(TokenType::COLON);
-    Type memberType = parseType();
-    match(TokenType::SEMICOLON);
+    Match(lexer::TokenType::COLON);
+    Type memberType = ParseType();
+    Match(lexer::TokenType::SEMICOLON);
     members.push_back({std::move(memberName), std::move(memberType)});
   }
-  match(TokenType::RBRACE);
+  Match(lexer::TokenType::RBRACE);
   return StructDecl{std::move(name), std::move(members)};
 }
 
-std::unique_ptr<Expr> Parser::parseAssignment() {
-  auto expr = parseLogicalOr();
-  if (match(TokenType::ASSIGN)) {
-    auto value = parseAssignment();
+std::unique_ptr<Expr> Parser::ParseAssignment() {
+  auto expr = ParseLogicalOr();
+  if (Match(lexer::TokenType::ASSIGN)) {
+    auto value = ParseAssignment();
     Expr result;
     result.variant =
         AssignExpr{std::move(const_cast<ExprPtr &>(expr)), std::move(value)};
@@ -299,10 +305,10 @@ std::unique_ptr<Expr> Parser::parseAssignment() {
   return expr;
 }
 
-std::unique_ptr<Expr> Parser::parseLogicalOr() {
-  auto left = parseLogicalAnd();
-  while (match(TokenType::OR)) {
-    auto right = parseLogicalAnd();
+std::unique_ptr<Expr> Parser::ParseLogicalOr() {
+  auto left = ParseLogicalAnd();
+  while (Match(lexer::TokenType::OR)) {
+    auto right = ParseLogicalAnd();
     Expr result;
     result.variant = BinaryExpr{"or", std::move(left), std::move(right)};
     left = std::make_unique<Expr>(std::move(result));
@@ -310,10 +316,10 @@ std::unique_ptr<Expr> Parser::parseLogicalOr() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseLogicalAnd() {
-  auto left = parseEquality();
-  while (match(TokenType::AND)) {
-    auto right = parseEquality();
+std::unique_ptr<Expr> Parser::ParseLogicalAnd() {
+  auto left = ParseEquality();
+  while (Match(lexer::TokenType::AND)) {
+    auto right = ParseEquality();
     Expr result;
     result.variant = BinaryExpr{"and", std::move(left), std::move(right)};
     left = std::make_unique<Expr>(std::move(result));
@@ -321,16 +327,16 @@ std::unique_ptr<Expr> Parser::parseLogicalAnd() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseEquality() {
-  auto left = parseComparison();
+std::unique_ptr<Expr> Parser::ParseEquality() {
+  auto left = ParseComparison();
   while (true) {
-    if (match(TokenType::EQ)) {
-      auto right = parseComparison();
+    if (Match(lexer::TokenType::EQ)) {
+      auto right = ParseComparison();
       Expr result;
       result.variant = BinaryExpr{"==", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::NE)) {
-      auto right = parseComparison();
+    } else if (Match(lexer::TokenType::NE)) {
+      auto right = ParseComparison();
       Expr result;
       result.variant = BinaryExpr{"!=", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
@@ -341,26 +347,26 @@ std::unique_ptr<Expr> Parser::parseEquality() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseComparison() {
-  auto left = parseTerm();
+std::unique_ptr<Expr> Parser::ParseComparison() {
+  auto left = ParseTerm();
   while (true) {
-    if (match(TokenType::LT)) {
-      auto right = parseTerm();
+    if (Match(lexer::TokenType::LT)) {
+      auto right = ParseTerm();
       Expr result;
       result.variant = BinaryExpr{"<", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::GT)) {
-      auto right = parseTerm();
+    } else if (Match(lexer::TokenType::GT)) {
+      auto right = ParseTerm();
       Expr result;
       result.variant = BinaryExpr{">", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::LE)) {
-      auto right = parseTerm();
+    } else if (Match(lexer::TokenType::LE)) {
+      auto right = ParseTerm();
       Expr result;
       result.variant = BinaryExpr{"<=", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::GE)) {
-      auto right = parseTerm();
+    } else if (Match(lexer::TokenType::GE)) {
+      auto right = ParseTerm();
       Expr result;
       result.variant = BinaryExpr{">=", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
@@ -371,16 +377,16 @@ std::unique_ptr<Expr> Parser::parseComparison() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseTerm() {
-  auto left = parseFactor();
+std::unique_ptr<Expr> Parser::ParseTerm() {
+  auto left = ParseFactor();
   while (true) {
-    if (match(TokenType::PLUS)) {
-      auto right = parseFactor();
+    if (Match(lexer::TokenType::PLUS)) {
+      auto right = ParseFactor();
       Expr result;
       result.variant = BinaryExpr{"+", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::MINUS)) {
-      auto right = parseFactor();
+    } else if (Match(lexer::TokenType::MINUS)) {
+      auto right = ParseFactor();
       Expr result;
       result.variant = BinaryExpr{"-", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
@@ -391,21 +397,21 @@ std::unique_ptr<Expr> Parser::parseTerm() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseFactor() {
-  auto left = parseUnary();
+std::unique_ptr<Expr> Parser::ParseFactor() {
+  auto left = ParseUnary();
   while (true) {
-    if (match(TokenType::STAR)) {
-      auto right = parseUnary();
+    if (Match(lexer::TokenType::STAR)) {
+      auto right = ParseUnary();
       Expr result;
       result.variant = BinaryExpr{"*", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::SLASH)) {
-      auto right = parseUnary();
+    } else if (Match(lexer::TokenType::SLASH)) {
+      auto right = ParseUnary();
       Expr result;
       result.variant = BinaryExpr{"/", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::PERCENT)) {
-      auto right = parseUnary();
+    } else if (Match(lexer::TokenType::PERCENT)) {
+      auto right = ParseUnary();
       Expr result;
       result.variant = BinaryExpr{"%", std::move(left), std::move(right)};
       left = std::make_unique<Expr>(std::move(result));
@@ -416,49 +422,49 @@ std::unique_ptr<Expr> Parser::parseFactor() {
   return left;
 }
 
-std::unique_ptr<Expr> Parser::parseUnary() {
-  if (match(TokenType::MINUS)) {
-    auto operand = parseUnary();
+std::unique_ptr<Expr> Parser::ParseUnary() {
+  if (Match(lexer::TokenType::MINUS)) {
+    auto operand = ParseUnary();
     Expr result;
     result.variant = UnaryExpr{"-", std::move(operand)};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::NOT)) {
-    auto operand = parseUnary();
+  if (Match(lexer::TokenType::NOT)) {
+    auto operand = ParseUnary();
     Expr result;
     result.variant = UnaryExpr{"not", std::move(operand)};
     return std::make_unique<Expr>(std::move(result));
   }
-  return parsePostfix();
+  return ParsePostfix();
 }
 
-std::unique_ptr<Expr> Parser::parsePostfix() {
-  auto expr = parsePrimary();
+std::unique_ptr<Expr> Parser::ParsePostfix() {
+  auto expr = ParsePrimary();
   while (true) {
-    if (match(TokenType::LPAREN)) {
+    if (Match(lexer::TokenType::LPAREN)) {
       if (expr->is<VarExpr>()) {
         std::vector<ExprPtr> args;
-        if (!check(TokenType::RPAREN)) {
+        if (!Check(lexer::TokenType::RPAREN)) {
           do {
-            args.push_back(parseExpression());
-          } while (match(TokenType::COMMA));
+            args.push_back(ParseExpression());
+          } while (Match(lexer::TokenType::COMMA));
         }
-        match(TokenType::RPAREN);
+        Match(lexer::TokenType::RPAREN);
         Expr result;
         result.variant =
             CallExpr{std::move(expr->as<VarExpr>().name), std::move(args)};
         expr = std::make_unique<Expr>(std::move(result));
       }
-    } else if (match(TokenType::LBRACKET)) {
-      auto index = parseExpression();
-      match(TokenType::RBRACKET);
+    } else if (Match(lexer::TokenType::LBRACKET)) {
+      auto index = ParseExpression();
+      Match(lexer::TokenType::RBRACKET);
       Expr result;
       result.variant = IndexExpr{std::move(expr), std::move(index)};
       expr = std::make_unique<Expr>(std::move(result));
-    } else if (match(TokenType::DOT)) {
+    } else if (Match(lexer::TokenType::DOT)) {
       std::string member;
-      if (match(TokenType::IDENTIFIER)) {
-        member = previous().value;
+      if (Match(lexer::TokenType::IDENTIFIER)) {
+        member = Previous().value;
       }
       Expr result;
       result.variant = MemberExpr{std::move(expr), std::move(member)};
@@ -470,43 +476,44 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
   return expr;
 }
 
-std::unique_ptr<Expr> Parser::parsePrimary() {
-  if (match(TokenType::INTEGER)) {
+std::unique_ptr<Expr> Parser::ParsePrimary() {
+  if (Match(lexer::TokenType::INTEGER)) {
     Expr result;
-    result.variant = LiteralExpr{std::stoi(previous().value)};
+    result.variant = LiteralExpr{std::stoi(Previous().value)};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::DOUBLE)) {
+  if (Match(lexer::TokenType::DOUBLE)) {
     Expr result;
-    result.variant = LiteralExpr{std::stod(previous().value)};
+    result.variant = LiteralExpr{std::stod(Previous().value)};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::STRING)) {
+  if (Match(lexer::TokenType::STRING)) {
     Expr result;
-    result.variant = LiteralExpr{previous().value};
+    result.variant = LiteralExpr{Previous().value};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::TRUE)) {
+  if (Match(lexer::TokenType::TRUE)) {
     Expr result;
     result.variant = LiteralExpr{true};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::FALSE)) {
+  if (Match(lexer::TokenType::FALSE)) {
     Expr result;
     result.variant = LiteralExpr{false};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::IDENTIFIER)) {
+  if (Match(lexer::TokenType::IDENTIFIER)) {
     Expr result;
-    result.variant = VarExpr{previous().value};
+    result.variant = VarExpr{Previous().value};
     return std::make_unique<Expr>(std::move(result));
   }
-  if (match(TokenType::LPAREN)) {
-    auto expr = parseExpression();
-    match(TokenType::RPAREN);
+  if (Match(lexer::TokenType::LPAREN)) {
+    auto expr = ParseExpression();
+    Match(lexer::TokenType::RPAREN);
     return expr;
   }
   return nullptr;
 }
 
+} // namespace parser
 } // namespace compiler
